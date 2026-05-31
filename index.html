@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TimeGuard — Smart Screen Time Limiter</title>
+<meta name="description" content="TimeGuard helps you track and limit your time on YouTube, TikTok, Instagram and more. Get notified when you've been scrolling too long.">
+<meta name="keywords" content="screen time, time limit, youtube timer, digital wellbeing, app timer, focus tool">
+<meta property="og:title" content="TimeGuard — Smart Screen Time Limiter">
+<meta property="og:description" content="Track and limit your time on social media apps. Get notified before you lose track of time.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #18181f;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0f0f8;
+    --muted: rgba(240,240,248,0.45);
+    --accent: #6c63ff;
+    --accent2: #a78bfa;
+    --green: #22d3a0;
+    --amber: #f59e0b;
+    --red: #f43f5e;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .bg-grid {
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(108,99,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(108,99,255,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+  }
+  .bg-blob { position: fixed; z-index: 0; pointer-events: none; border-radius: 50%; filter: blur(80px); opacity: 0.18; }
+  .bg-blob-1 { width: 500px; height: 500px; background: #6c63ff; top: -100px; right: -100px; }
+  .bg-blob-2 { width: 400px; height: 400px; background: #22d3a0; bottom: 0; left: -80px; }
+
+  .layout { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  .header { display: flex; align-items: center; justify-content: space-between; padding: 2rem 0 3rem; }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-icon { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #6c63ff, #a78bfa); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .logo-text { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo-text span { color: var(--accent2); }
+  .header-badge { font-size: 11px; font-weight: 500; padding: 5px 12px; background: rgba(108,99,255,0.12); border: 1px solid rgba(108,99,255,0.25); border-radius: 99px; color: var(--accent2); }
+
+  .main-grid { display: grid; grid-template-columns: 1fr 340px; gap: 1.5rem; align-items: start; }
+  @media(max-width: 720px) { .main-grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; transition: border-color .2s; }
+  .card:hover { border-color: var(--border2); }
+
+  .app-card-header { padding: 1.5rem 1.5rem 1rem; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--border); }
+  .app-icon-wrap { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; flex-shrink: 0; }
+  .app-info { flex: 1; }
+  .app-name-label { font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .app-name-val { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 700; line-height: 1; }
+  .app-change-btn { background: var(--surface2); border: 1px solid var(--border2); color: var(--muted); border-radius: 10px; padding: 8px 12px; font-size: 12px; cursor: pointer; transition: all .15s; font-family: inherit; white-space: nowrap; }
+  .app-change-btn:hover { background: var(--border2); color: var(--text); }
+
+  .timer-section { padding: 2rem 1.5rem; text-align: center; }
+  .timer-ring-wrap { position: relative; display: inline-block; margin-bottom: 1rem; }
+  .timer-ring-wrap svg { transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: rgba(255,255,255,0.06); stroke-width: 6; }
+  .ring-progress { fill: none; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke .3s; }
+  .timer-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .timer-digits { font-family: 'Syne', sans-serif; font-size: 42px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
+  .timer-pct { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .timer-status { font-size: 13px; color: var(--muted); margin-top: .5rem; min-height: 20px; }
+
+  .stats-row { display: flex; gap: 8px; padding: 0 1.5rem 1.25rem; }
+  .stat-chip { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+  .stat-chip-label { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+  .stat-chip-val { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; }
+
+  .bar-section { padding: 0 1.5rem 1.25rem; }
+  .bar-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .bar-track { height: 4px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: visible; position: relative; }
+  .bar-fill { height: 100%; border-radius: 99px; transition: width 1s linear, background .3s; position: relative; }
+  .bar-fill::after { content: ''; position: absolute; right: -1px; top: 50%; transform: translateY(-50%); width: 10px; height: 10px; border-radius: 50%; background: inherit; box-shadow: 0 0 8px currentColor; }
+
+  .controls { padding: 1rem 1.5rem 1.5rem; display: flex; gap: 8px; }
+  .ctrl-btn { flex: 1; padding: 12px 8px; border-radius: 12px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; font-family: inherit; transition: all .15s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .ctrl-btn-primary { background: var(--accent); color: #fff; box-shadow: 0 4px 20px rgba(108,99,255,0.35); }
+  .ctrl-btn-primary:hover { background: #7c74ff; transform: translateY(-1px); }
+  .ctrl-btn-secondary { background: var(--surface2); border: 1px solid var(--border2); color: var(--text); }
+  .ctrl-btn-secondary:hover { background: var(--border2); }
+  .ctrl-btn-danger { background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.2); color: var(--red); }
+  .ctrl-btn-danger:hover { background: rgba(244,63,94,0.2); }
+  .ctrl-btn-icon { background: var(--surface2); border: 1px solid var(--border2); color: var(--muted); width: 44px; flex: none; border-radius: 12px; }
+  .ctrl-btn-icon:hover { color: var(--text); }
+
+  .sidebar { display: flex; flex-direction: column; gap: 1.5rem; }
+  .apps-grid { padding: 1.25rem; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .app-option { padding: 10px; border-radius: 12px; cursor: pointer; border: 1px solid var(--border); background: var(--surface2); display: flex; flex-direction: column; align-items: center; gap: 6px; transition: all .15s; }
+  .app-option:hover { border-color: var(--border2); }
+  .app-option.active { border-color: var(--accent); background: rgba(108,99,255,0.08); }
+  .app-opt-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .app-opt-name { font-size: 11px; font-weight: 500; color: var(--muted); text-align: center; }
+  .app-option.active .app-opt-name { color: var(--accent2); }
+
+  .settings-section { padding: 1.25rem; }
+  .setting-row { margin-bottom: 1rem; }
+  .setting-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .setting-label span { color: var(--text); font-weight: 600; }
+  input[type=range] { width: 100%; height: 4px; accent-color: var(--accent); background: rgba(255,255,255,0.08); border-radius: 99px; outline: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px rgba(108,99,255,0.5); cursor: pointer; }
+
+  .history-section { padding: 1.25rem; }
+  .section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 1rem; }
+  .hist-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .hist-item:last-child { border-bottom: none; }
+  .hist-icon { width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .hist-info { flex: 1; }
+  .hist-name { font-size: 13px; font-weight: 500; }
+  .hist-time { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .hist-dur { font-size: 12px; font-weight: 600; color: var(--muted); font-family: 'Syne', sans-serif; }
+  .hist-empty { font-size: 13px; color: var(--muted); text-align: center; padding: 1rem 0; }
+
+  .notif-container { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: min(380px, 95vw); }
+  .notif { width: 100%; background: rgba(20,20,30,0.95); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); border: 1px solid rgba(255,255,255,0.12); border-radius: 18px; overflow: hidden; pointer-events: all; transform: translateY(100px) scale(0.95); opacity: 0; transition: transform .45s cubic-bezier(.22,1,.36,1), opacity .3s; }
+  .notif.show { transform: translateY(0) scale(1); opacity: 1; }
+  .notif-body { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px 10px; }
+  .notif-icon { width: 36px; height: 36px; border-radius: 9px; font-size: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .notif-text { flex: 1; }
+  .notif-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+  .notif-app { font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: .5px; }
+  .notif-ts { font-size: 11px; color: rgba(255,255,255,0.35); }
+  .notif-title { font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 3px; }
+  .notif-msg { font-size: 12px; color: rgba(255,255,255,0.65); line-height: 1.45; }
+  .notif-progress { height: 2px; background: rgba(255,255,255,0.08); }
+  .notif-progress-fill { height: 100%; background: var(--accent); transition: width 7s linear; }
+  .notif-actions { display: flex; border-top: 1px solid rgba(255,255,255,0.08); }
+  .notif-action-btn { flex: 1; padding: 11px; background: transparent; border: none; color: #5ac8fa; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; border-left: 1px solid rgba(255,255,255,0.08); transition: background .15s; }
+  .notif-action-btn:first-child { border-left: none; }
+  .notif-action-btn:hover { background: rgba(255,255,255,0.05); }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); z-index: 50; display: none; align-items: flex-end; justify-content: center; padding: 1rem; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border2); border-radius: 24px; padding: 1.5rem; width: min(420px, 100%); animation: slideUp .3s ease; }
+  @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .modal-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; margin-bottom: 1.25rem; }
+  .modal-apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 1rem; }
+  .modal-app { background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 12px 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: all .15s; }
+  .modal-app:hover { border-color: var(--border2); }
+  .modal-app.active { border-color: var(--accent); background: rgba(108,99,255,0.1); }
+  .modal-app-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .modal-app-name { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .modal-app.active .modal-app-name { color: var(--accent2); }
+  .modal-close { width: 100%; padding: 12px; background: var(--surface2); border: 1px solid var(--border2); color: var(--muted); border-radius: 12px; cursor: pointer; font-family: inherit; font-size: 14px; transition: all .15s; }
+  .modal-close:hover { color: var(--text); }
+
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .5; transform: scale(1.5); } }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; animation: pulse 2s infinite; margin-left: 6px; }
+
+  .footer { text-align: center; padding-top: 3rem; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-blob bg-blob-1"></div>
+<div class="bg-blob bg-blob-2"></div>
+
+<div class="layout">
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">⏱</div>
+      <div class="logo-text">Time<span>Guard</span></div>
+    </div>
+    <div class="header-badge">Smart Screen Time Limiter</div>
+  </header>
+
+  <div class="main-grid">
+    <div class="card">
+      <div class="app-card-header">
+        <div class="app-icon-wrap" id="main-app-icon" style="background:#ff0000;color:#fff">▶</div>
+        <div class="app-info">
+          <div class="app-name-label">Active App</div>
+          <div class="app-name-val" id="main-app-name">YouTube</div>
+        </div>
+        <button class="app-change-btn" onclick="openModal()">Switch app →</button>
+      </div>
+
+      <div class="timer-section">
+        <div class="timer-ring-wrap">
+          <svg width="200" height="200" viewBox="0 0 200 200">
+            <circle class="ring-bg" cx="100" cy="100" r="88"/>
+            <circle class="ring-progress" id="ring" cx="100" cy="100" r="88"
+              stroke="#6c63ff" stroke-dasharray="553" stroke-dashoffset="553"/>
+          </svg>
+          <div class="timer-center">
+            <div class="timer-digits" id="timer-digits">00:00</div>
+            <div class="timer-pct" id="timer-pct">0%</div>
+          </div>
+        </div>
+        <div class="timer-status" id="timer-status">Press Start to begin tracking</div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-chip"><div class="stat-chip-label">Limit</div><div class="stat-chip-val" id="chip-limit">5:00</div></div>
+        <div class="stat-chip"><div class="stat-chip-label">Used</div><div class="stat-chip-val" id="chip-used">0%</div></div>
+        <div class="stat-chip"><div class="stat-chip-label">Remaining</div><div class="stat-chip-val" id="chip-left">5:00</div></div>
+      </div>
+
+      <div class="bar-section">
+        <div class="bar-labels"><span>0:00</span><span id="bar-label-limit">5:00</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-fill" style="width:0%;background:#22d3a0"></div></div>
+      </div>
+
+      <div class="controls" id="controls">
+        <button class="ctrl-btn ctrl-btn-primary" id="btn-start" onclick="startTimer()">▶ Start</button>
+        <button class="ctrl-btn ctrl-btn-icon" onclick="openModal()" title="Settings">⚙</button>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="card">
+        <div style="padding:1.25rem 1.25rem .75rem;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">Choose App</div>
+        <div class="apps-grid" id="apps-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="settings-section">
+          <div class="section-title">Settings</div>
+          <div class="setting-row">
+            <div class="setting-label">Time limit <span id="lim-val">5 min</span></div>
+            <input type="range" min="1" max="60" value="5" id="sl-limit" oninput="onLimitChange()">
+          </div>
+          <div class="setting-row">
+            <div class="setting-label">First warning at <span id="warn-val">3 min</span></div>
+            <input type="range" min="1" max="59" value="3" id="sl-warn" oninput="onWarnChange()">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="history-section">
+          <div class="section-title">Today's History</div>
+          <div id="history-list"><p class="hist-empty">No activity yet today</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">TimeGuard — built to help you use technology more mindfully ✨</div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title">Choose app to track</div>
+    <div class="modal-apps" id="modal-apps"></div>
+    <button class="modal-close" onclick="closeModal()">Close</button>
+  </div>
+</div>
+
+<div class="notif-container" id="notif-container"></div>
+
+<script>
+const APPS = [
+  {id:'yt', name:'YouTube',    icon:'▶', bg:'#ff0000', color:'#fff'},
+  {id:'tt', name:'TikTok',     icon:'♪', bg:'#010101', color:'#fff'},
+  {id:'ig', name:'Instagram',  icon:'◈', bg:'#e1306c', color:'#fff'},
+  {id:'tw', name:'X / Twitter',icon:'𝕏', bg:'#14171a', color:'#fff'},
+  {id:'fb', name:'Facebook',   icon:'f', bg:'#1877f2', color:'#fff'},
+  {id:'nf', name:'Netflix',    icon:'N', bg:'#e50914', color:'#fff'},
+  {id:'sc', name:'Snapchat',   icon:'👻',bg:'#fffc00', color:'#000'},
+  {id:'wa', name:'WhatsApp',   icon:'💬',bg:'#25d366', color:'#fff'},
+  {id:'tw2',name:'Twitch',     icon:'🎮',bg:'#9146ff', color:'#fff'},
+];
+
+const CIRCUM = 2 * Math.PI * 88;
+let state = { app: APPS[0], running: false, paused: false, seconds: 0, limitSec: 300, warnSec: 180, warnFired: false, limitFired: false, history: [], interval: null };
+
+const pad = n => String(n).padStart(2,'0');
+const fmt = s => pad(Math.floor(s/60)) + ':' + pad(s%60);
+
+function onLimitChange() {
+  const v = +document.getElementById('sl-limit').value;
+  document.getElementById('lim-val').textContent = v + ' min';
+  state.limitSec = v * 60;
+  const w = document.getElementById('sl-warn');
+  if (+w.value >= v) { w.value = Math.max(1, v-1); onWarnChange(); }
+  updateUI();
+}
+function onWarnChange() {
+  const v = +document.getElementById('sl-warn').value;
+  document.getElementById('warn-val').textContent = v + ' min';
+  state.warnSec = v * 60;
+}
+
+function startTimer() {
+  if (state.running) return;
+  if (!state.paused) { state.seconds = 0; state.warnFired = false; state.limitFired = false; }
+  state.running = true; state.paused = false;
+  const bs = document.getElementById('btn-start');
+  bs.className = 'ctrl-btn ctrl-btn-secondary';
+  bs.textContent = '⏸ Pause';
+  bs.onclick = pauseTimer;
+  const ctrl = document.getElementById('controls');
+  if (!document.getElementById('btn-stop')) {
+    const stop = document.createElement('button');
+    stop.id = 'btn-stop'; stop.className = 'ctrl-btn ctrl-btn-danger';
+    stop.textContent = '⏹ Stop'; stop.onclick = stopTimer;
+    ctrl.insertBefore(stop, ctrl.children[1]);
+  }
+  document.getElementById('timer-status').innerHTML = '<span class="live-dot"></span> Currently in use...';
+  state.interval = setInterval(tick, 1000);
+}
+
+function pauseTimer() {
+  if (!state.running) return;
+  state.running = false; state.paused = true;
+  clearInterval(state.interval);
+  const bs = document.getElementById('btn-start');
+  bs.className = 'ctrl-btn ctrl-btn-primary';
+  bs.textContent = '▶ Resume'; bs.onclick = startTimer;
+  document.getElementById('timer-status').textContent = 'Paused';
+}
+
+function stopTimer() {
+  if (state.seconds > 0) state.history.unshift({...state.app, sec: state.seconds, ts: new Date()});
+  state.running = false; state.paused = false;
+  clearInterval(state.interval);
+  state.seconds = 0; state.warnFired = false; state.limitFired = false;
+  const bs = document.getElementById('btn-start');
+  bs.className = 'ctrl-btn ctrl-btn-primary';
+  bs.textContent = '▶ Start'; bs.onclick = startTimer;
+  const stopBtn = document.getElementById('btn-stop');
+  if (stopBtn) stopBtn.remove();
+  document.getElementById('timer-status').textContent = 'Press Start to begin tracking';
+  updateUI(); renderHistory();
+}
+
+function tick() {
+  state.seconds++; updateUI();
+  if (!state.warnFired && state.seconds >= state.warnSec) {
+    state.warnFired = true;
+    fireNotif({ title: '⚠️ ' + fmt(state.warnSec) + ' on ' + state.app.name, body: 'You\'ve been using ' + state.app.name + ' for ' + Math.round(state.warnSec/60) + ' minutes. Your limit is ' + Math.round(state.limitSec/60) + ' min. Consider wrapping up soon.', actions: ['Dismiss', 'Got it!'] });
+  }
+  if (!state.limitFired && state.seconds >= state.limitSec) {
+    state.limitFired = true;
+    fireNotif({ title: '⏰ Time limit reached!', body: 'You\'ve used ' + state.app.name + ' for ' + fmt(state.limitSec) + '. Time to take a break!', actions: ['5 more min', 'Close'] });
+    document.getElementById('bar-fill').style.background = 'var(--red)';
+  }
+}
+
+function updateUI() {
+  const s = state.seconds, lim = state.limitSec;
+  document.getElementById('timer-digits').textContent = fmt(s);
+  const pct = Math.min(100, Math.round(s/lim*100));
+  document.getElementById('timer-pct').textContent = pct + '%';
+  document.getElementById('chip-used').textContent = pct + '%';
+  document.getElementById('chip-left').textContent = fmt(Math.max(0, lim - s));
+  document.getElementById('chip-limit').textContent = fmt(lim);
+  document.getElementById('bar-label-limit').textContent = fmt(lim);
+  const fill = document.getElementById('bar-fill');
+  fill.style.width = pct + '%';
+  if (s < state.warnSec) fill.style.background = 'var(--green)';
+  else if (s < lim) fill.style.background = 'var(--amber)';
+  const ring = document.getElementById('ring');
+  ring.style.strokeDashoffset = CIRCUM * (1 - Math.min(1, s/lim));
+  ring.style.stroke = s < state.warnSec ? '#22d3a0' : s < lim ? '#f59e0b' : '#f43f5e';
+}
+
+function renderAppsGrid() {
+  const el = document.getElementById('apps-grid'); el.innerHTML = '';
+  APPS.slice(0,6).forEach(app => {
+    const d = document.createElement('div');
+    d.className = 'app-option' + (app.id === state.app.id ? ' active' : '');
+    d.innerHTML = `<div class="app-opt-icon" style="background:${app.bg};color:${app.color}">${app.icon}</div><div class="app-opt-name">${app.name}</div>`;
+    d.onclick = () => selectApp(app); el.appendChild(d);
+  });
+}
+
+function renderModalApps() {
+  const el = document.getElementById('modal-apps'); el.innerHTML = '';
+  APPS.forEach(app => {
+    const d = document.createElement('div');
+    d.className = 'modal-app' + (app.id === state.app.id ? ' active' : '');
+    d.innerHTML = `<div class="modal-app-icon" style="background:${app.bg};color:${app.color}">${app.icon}</div><div class="modal-app-name">${app.name}</div>`;
+    d.onclick = () => { selectApp(app); closeModal(); }; el.appendChild(d);
+  });
+}
+
+function selectApp(app) {
+  stopTimer(); state.app = app;
+  const icon = document.getElementById('main-app-icon');
+  icon.style.background = app.bg; icon.style.color = app.color; icon.textContent = app.icon;
+  document.getElementById('main-app-name').textContent = app.name;
+  renderAppsGrid();
+}
+
+function openModal() { renderModalApps(); document.getElementById('modal').classList.add('open'); }
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+document.getElementById('modal').addEventListener('click', e => { if(e.target===document.getElementById('modal')) closeModal(); });
+
+function renderHistory() {
+  const el = document.getElementById('history-list');
+  if (!state.history.length) { el.innerHTML = '<p class="hist-empty">No activity yet today</p>'; return; }
+  el.innerHTML = '';
+  state.history.slice(0,5).forEach(h => {
+    const ts = pad(h.ts.getHours())+':'+pad(h.ts.getMinutes());
+    const d = document.createElement('div'); d.className = 'hist-item';
+    d.innerHTML = `<div class="hist-icon" style="background:${h.bg};color:${h.color||'#fff'}">${h.icon}</div><div class="hist-info"><div class="hist-name">${h.name}</div><div class="hist-time">${ts}</div></div><div class="hist-dur">${fmt(h.sec)}</div>`;
+    el.appendChild(d);
+  });
+}
+
+function fireNotif({title, body, actions}) {
+  const app = state.app, id = 'n' + Date.now();
+  const el = document.createElement('div'); el.className = 'notif'; el.id = id;
+  const now = new Date(), ts = pad(now.getHours())+':'+pad(now.getMinutes());
+  el.innerHTML = `<div class="notif-body"><div class="notif-icon" style="background:${app.bg};color:${app.color||'#fff'}">${app.icon}</div><div class="notif-text"><div class="notif-header"><span class="notif-app">${app.name}</span><span class="notif-ts">${ts}</span></div><div class="notif-title">${title}</div><div class="notif-msg">${body}</div></div></div><div class="notif-progress"><div class="notif-progress-fill" id="np-${id}" style="width:100%"></div></div><div class="notif-actions">${actions.map(a=>`<button class="notif-action-btn" onclick="dismissNotif('${id}')">${a}</button>`).join('')}</div>`;
+  document.getElementById('notif-container').appendChild(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
+  setTimeout(() => { const p = document.getElementById('np-'+id); if(p) p.style.width='0%'; }, 100);
+  setTimeout(() => dismissNotif(id), 7200);
+  if ('Notification' in window && Notification.permission === 'granted') new Notification(title, {body});
+}
+
+function dismissNotif(id) {
+  const el = document.getElementById(id); if (!el) return;
+  el.classList.remove('show'); setTimeout(() => el.remove(), 400);
+}
+
+if ('Notification' in window) Notification.requestPermission();
+renderAppsGrid(); updateUI();
+document.getElementById('chip-limit').textContent = fmt(state.limitSec);
+document.getElementById('chip-left').textContent = fmt(state.limitSec);
+document.getElementById('bar-label-limit').textContent = fmt(state.limitSec);
+</script>
+</body>
+</html>
